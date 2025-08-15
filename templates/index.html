@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>KYC Verification</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            text-align: center;
+            padding: 20px;
+        }
+        .container {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            max-width: 700px;
+            margin: auto;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.1);
+        }
+        video, img {
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 320px;
+        }
+        .preview-box {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 10px 20px;
+            background: #007bff;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        #result {
+            margin-top: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .match {
+            color: green;
+            background: #e0f9e0;
+        }
+        .no-match {
+            color: red;
+            background: #f9e0e0;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>KYC Verification</h1>
+
+    <label><b>Upload Reference Image:</b></label><br>
+    <input type="file" id="refImage" accept="image/*"><br>
+
+    <div class="preview-box">
+        <div>
+            <h3>Reference Image</h3>
+            <img id="refPreview" src="" alt="Reference Preview">
+        </div>
+        <div>
+            <h3>Live Camera</h3>
+            <video id="video" autoplay></video><br>
+            <button id="captureBtn">Capture Live</button>
+            <img id="livePreview" src="" alt="Live Capture Preview">
+        </div>
+    </div>
+
+    <button id="verifyBtn">Verify</button>
+
+    <div id="result"></div>
+</div>
+
+<script>
+    let liveImageBlob = null;
+
+    // Show reference preview
+    document.getElementById('refImage').addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        if (file) {
+            document.getElementById('refPreview').src = URL.createObjectURL(file);
+        }
+    });
+
+    // Start camera
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => {
+            document.getElementById('video').srcObject = stream;
+        })
+        .catch(err => console.error(err));
+
+    // Capture live image
+    document.getElementById('captureBtn').addEventListener('click', () => {
+        const video = document.getElementById('video');
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        canvas.toBlob(blob => {
+            liveImageBlob = blob;
+            document.getElementById('livePreview').src = URL.createObjectURL(blob);
+        }, 'image/jpeg');
+    });
+
+    // Verify
+    document.getElementById('verifyBtn').addEventListener('click', () => {
+        const refFile = document.getElementById('refImage').files[0];
+        if (!refFile || !liveImageBlob) {
+            alert("Please upload a reference image and capture a live image");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('ref_image', refFile);
+        formData.append('live_image', liveImageBlob, 'live.jpg');
+
+        fetch('/verify', {
+            method: 'POST',
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            const resultBox = document.getElementById('result');
+            if (data.match) {
+                resultBox.textContent = "✅ Match – Identity Verified!";
+                resultBox.className = "match";
+            } else {
+                resultBox.textContent = "❌ No Match – Verification Failed!";
+                resultBox.className = "no-match";
+            }
+        })
+        .catch(err => console.error(err));
+    });
+</script>
+</body>
+</html>
